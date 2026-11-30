@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nexus_media_app_name" translatable="false">Nexus Media</string>
+    <string name="nexus_media_app_name" translatable="false">Pandora’s Box</string>
     <string name="nav_live_tv">Live TV</string>
     <string name="live_tv_xtream_title">Xtream source</string>
     <string name="live_tv_xtream_help">Enter your server and login details, or paste an Xtream playlist URL in the server field.</string>
@@ -130,7 +130,7 @@
     <string name="live_tv_recording_empty">Choose an upcoming programme in the TV Guide to schedule a recording.</string>
     <string name="live_tv_recording_device_help">Recordings are saved on this TV. Leave it connected and in standby or on at the scheduled time.</string>
     <string name="live_tv_recording_schedule_permission">Allow scheduled recordings</string>
-    <string name="live_tv_recording_permission_help">Allow alarms and reminders in Android settings so Nexus Media can start the recording on time.</string>
+    <string name="live_tv_recording_permission_help">Allow alarms and reminders in Android settings so Pandora’s Box can start the recording on time.</string>
     <string name="live_tv_recording_overlap">Two recordings already overlap this time.</string>
     <string name="live_tv_recording_queue_full">This device already has ten recordings scheduled.</string>
     <string name="live_tv_recording_save_error">Couldn’t save the schedule. Check your available storage and try again.</string>

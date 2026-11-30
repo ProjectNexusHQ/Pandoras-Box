@@ -34,7 +34,7 @@ function Confirm-ApkSignature([string]$Apk) {
     $certs = Invoke-Checked "$tools/apksigner.bat" @('verify', '--print-certs', $Apk)
     if (@($certs -match 'certificate SHA-256 digest:').Count -ne 1 -or
         !($certs -match "certificate SHA-256 digest: $signer$")) {
-        throw 'APK signer does not match the existing Nexus Media installation.'
+        throw 'APK signer does not match the existing Pandora''s Box installation.'
     }
 }
 
@@ -112,7 +112,7 @@ $entry = $metadata.elements | Select-Object -First 1
 if (@($metadata.elements).Count -ne 1 -or $metadata.applicationId -ne $package -or
     $entry.versionCode -ne $VersionCode -or $entry.versionName -ne $VersionName -or
     @($entry.filters).Count -or $entry.outputFile -notmatch '-unsigned\.apk$') {
-    throw 'Gradle did not produce the expected universal unsigned Nexus Media APK.'
+    throw 'Gradle did not produce the expected universal unsigned Pandora''s Box APK.'
 }
 
 $unsignedApk = Join-Path $apkDir $entry.outputFile
@@ -213,7 +213,7 @@ function Confirm-AppLaunch {
         }
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw 'Nexus Media did not launch its UI on Android TV.'
+    throw 'Pandora''s Box did not launch its UI on Android TV.'
 }
 
 $emulatorArgs = @(
