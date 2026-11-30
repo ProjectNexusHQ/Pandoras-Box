@@ -1,4 +1,4 @@
-"""Bring published Nuvio TV releases into the corresponding Nexus Media branch."""
+"""Bring published Nuvio TV releases into the corresponding Pandora’s Box branch."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pathlib import Path
 from release_beta import parse_versions, updated_build_file
 
 UPSTREAM = "NuvioMedia/NuvioTV"
-FORK = "Wizard-Nexus/Nexus-Media"
+FORK = "ProjectNexusHQ/Pandoras-Box"
 ASSET = "Nexus-Media.apk"
 INTEL_ASSET = "Nexus-Media-x86-x86_64.apk"
 DEVICE_ASSETS = (
@@ -167,20 +167,20 @@ def prepare_candidate(repo, workspace, base, source, channel, tag, version):
             build = workspace / BUILD_FILE
             build.write_text(updated_build_file(build.read_text(encoding="utf-8"), *version), encoding="utf-8")
             git(workspace, "add", "--", BUILD_FILE)
-            git(workspace, "commit", "-m", f"Merge Nuvio TV {tag} for Nexus Media {channel.title()}")
+            git(workspace, "commit", "-m", f"Merge Nuvio TV {tag} for Pandora’s Box {channel.title()}")
 
     if git(workspace, "status", "--porcelain").stdout.strip():
         raise SyncError(f"Candidate needs a clean resolved commit in {workspace}.")
     if not ancestor(workspace, base, "HEAD") or not ancestor(workspace, source, "HEAD"):
         raise SyncError(f"Candidate in {workspace} needs the current Nexus branch and exact Nuvio release.")
     if git(workspace, "diff", "--name-only", base, "HEAD", "--", ".github/workflows").stdout.strip():
-        raise SyncError("Candidate changes the Nexus Media GitHub workflows.")
+        raise SyncError("Candidate changes the Pandora’s Box GitHub workflows.")
     build = workspace / BUILD_FILE
     contents = build.read_text(encoding="utf-8")
     if parse_versions(contents) != version:
         build.write_text(updated_build_file(contents, *version), encoding="utf-8")
         git(workspace, "add", "--", BUILD_FILE)
-        git(workspace, "commit", "-m", f"Set Nexus Media version {version[0]}")
+        git(workspace, "commit", "-m", f"Set Pandora’s Box version {version[0]}")
     return git(workspace, "rev-parse", "HEAD").stdout.strip()
 
 
@@ -297,7 +297,7 @@ def finish_release(repo, pending):
         notes = pending.with_suffix(".md")
         notes.write_text(
             f'Includes [Nuvio TV {plan["upstream"]}](https://github.com/{UPSTREAM}/releases/tag/{plan["upstream"]}).\n\n'
-            "Nexus Media is a fork of Nuvio TV.\n\n"
+            "Pandora’s Box is a fork of Nuvio TV.\n\n"
             "Automatic checks verified the Android TV upgrade before publication.\n",
             encoding="utf-8",
         )
@@ -305,7 +305,7 @@ def finish_release(repo, pending):
         latest_flag = "--latest=false" if channel == "beta" else "--latest"
         if release is None:
             run(GH, "release", "create", tag, *apks.values(), "--repo", FORK,
-                "--draft", "--verify-tag", "--title", f"Nexus Media {tag.removeprefix('v')}",
+                "--draft", "--verify-tag", "--title", f"Pandora’s Box {tag.removeprefix('v')}",
                 "--notes-file", notes, "--latest=false", *prerelease_flags, cwd=repo)
         else:
             uploaded = verify_publication(release, plan, draft=True, allow_partial=True)
@@ -324,7 +324,7 @@ def finish_release(repo, pending):
     if stable["tag_name"] != (plan["stable"] if channel == "beta" else tag):
         raise SyncError("GitHub's latest Stable release is unexpected after publication.")
     pending.unlink()
-    logging.info("Published Nexus %s %s from Nuvio %s.", channel, tag, plan["upstream"])
+    logging.info("Published Pandora’s Box %s %s from Nuvio %s.", channel, tag, plan["upstream"])
 
 
 def verify_publication(release, plan, *, draft, allow_partial=False):
@@ -405,7 +405,7 @@ def sync_channel(repo, state, channel, upstream, check):
     plan["device_digests"] = {name: digest(output / name) for name in DEVICE_ASSETS}
     write_json(pending, plan)
     finish_release(repo, pending)
-    return f"Published Nexus v{version[0]} from Nuvio {tag}."
+    return f"Published Pandora’s Box v{version[0]} from Nuvio {tag}."
 
 
 def main():
@@ -425,7 +425,7 @@ def main():
     os.environ["GIT_TERMINAL_PROMPT"] = "0"
     os.environ["PATH"] = str(GH.parent) + os.pathsep + os.environ["PATH"]
     if git(repo, "remote", "get-url", "origin").stdout.strip() != f"https://github.com/{FORK}.git":
-        raise SyncError("The configured origin is not the Nexus Media release repository.")
+        raise SyncError("The configured origin is not the Pandora’s Box release repository.")
 
     with (state / "sync.lock").open("a+b") as lock:
         lock.seek(0)

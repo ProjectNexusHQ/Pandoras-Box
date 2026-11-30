@@ -190,8 +190,8 @@ android {
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"Wizard-Nexus\"")
-        buildConfigField("String", "GITHUB_REPO", "\"Nexus-Media\"")
+        buildConfigField("String", "GITHUB_OWNER", "\"ProjectNexusHQ\"")
+        buildConfigField("String", "GITHUB_REPO", "\"Pandoras-Box\"")
     }
 
     flavorDimensions += "distribution"

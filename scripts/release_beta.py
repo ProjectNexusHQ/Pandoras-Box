@@ -440,7 +440,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--release-title",
-        help="GitHub release title. Defaults to the release tag.",
+        help="GitHub release title. Defaults to Pandora’s Box followed by the version.",
     )
     parser.add_argument(
         "--commit-message",
@@ -532,7 +532,7 @@ def main() -> int:
         if next_version_code <= current_version_code:
             raise SystemExit("Beta versionCode must increase for each update.")
         release_tag = args.release_tag or f"v{target_version_name}"
-        release_title = args.release_title or release_tag
+        release_title = args.release_title or f"Pandora’s Box {release_tag.removeprefix('v')}"
         commit_message = args.commit_message or f"release: {release_tag}"
         notes_key = target_version_name
 

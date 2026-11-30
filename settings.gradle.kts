@@ -25,7 +25,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nexus Media"
+rootProject.name = "Pandora’s Box"
 include(":app")
 include(":baselineprofile")
 val localFfmpegProperties = Properties().apply {
