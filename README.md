@@ -1,5 +1,7 @@
 # Pandora’s Box
 
+<img src="assets/brand/app_logo_mark.png" width="144" alt="Pandora’s Box chest emblem">
+
 Pandora’s Box is a fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV).
 
 ## Install
