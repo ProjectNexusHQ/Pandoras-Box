@@ -103,7 +103,7 @@ fun StartupSplashScreen(
         ) {
             BrandWordmark(
                 modifier = Modifier.height(48.dp),
-                contentDescription = stringResource(R.string.cd_nuvio_logo),
+                contentDescription = stringResource(R.string.nexus_media_app_name),
                 drawableOverride = brandWordmarkRes
             )
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxl))
