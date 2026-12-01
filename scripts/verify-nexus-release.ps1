@@ -100,6 +100,13 @@ try {
     ) + $testArguments)
     $assembleJvm = "-Dorg.gradle.jvmargs=-Xmx3584m $jvmOptions"
     Invoke-Checked $gradle ($gradleArguments + $assembleJvm + @(':app:assembleFullRelease', '-x', ':app:lintVitalFullRelease'))
+    if (Test-Path -LiteralPath $tmdbKeyFile -PathType Leaf) {
+        $generatedConfig = Join-Path $Source 'app/build/generated/source/buildConfig/full/release/com/nuvio/tv/BuildConfig.java'
+        $compiledKey = [regex]::Match([IO.File]::ReadAllText($generatedConfig), 'TMDB_API_KEY\s*=\s*"([^"]*)"')
+        if (!$compiledKey.Success -or $compiledKey.Groups[1].Value -cne $env:NEXUS_TMDB_API_KEY) {
+            throw 'The generated Android release configuration does not contain the configured TMDB app key.'
+        }
+    }
 } finally {
     $env:NEXUS_TMDB_API_KEY = $originalTmdbKey
     $env:Path = $originalPath
