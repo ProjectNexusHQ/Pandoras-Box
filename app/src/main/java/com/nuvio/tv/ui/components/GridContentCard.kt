@@ -59,7 +59,6 @@ import com.nuvio.tv.ui.util.recompositionHighlighter
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.nuvio.tv.core.image.posterArtworkForCard
 import coil3.request.crossfade
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -209,17 +208,13 @@ fun GridContentCard(
                 val bgPainter = remember(bgCardColor) { androidx.compose.ui.graphics.painter.ColorPainter(bgCardColor) }
                 val alwaysBackdropWithLogo = LocalAlwaysBackdropWithLogo.current
                 val effectiveLandscapePoster = if (globalLandscape && alwaysBackdropWithLogo) null else item.landscapePoster
-                val sourceUrl = if (globalLandscape) {
+                val effectiveImageUrl = if (globalLandscape) {
                     effectiveLandscapePoster ?: item.background ?: item.poster
                 } else {
                     item.poster
                 }
-                val artwork = remember(sourceUrl, item.rawPosterUrl, requestWidthPx, requestHeightPx) {
-                    sourceUrl?.let { posterArtworkForCard(it, item.rawPosterUrl, requestWidthPx, requestHeightPx) }
-                }
-                val effectiveImageUrl = artwork?.url
                 val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(effectiveImageUrl)
-                val imageModel = remember(artwork, requestWidthPx, requestHeightPx, revalidationKey) {
+                val imageModel = remember(effectiveImageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
                     val builder = ImageRequest.Builder(context)
                         .data(effectiveImageUrl)
                         .crossfade(imageCrossfade)
@@ -228,8 +223,8 @@ fun GridContentCard(
                     if (revalidationKey > 0) {
                         builder.placeholderMemoryCacheKey("${effectiveImageUrl}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")
                     }
-                    val fallbackUrl = artwork?.fallbackUrl
-                    if (fallbackUrl != null) {
+                    val fallbackUrl = item.rawPosterUrl
+                    if (!fallbackUrl.isNullOrBlank() && fallbackUrl != effectiveImageUrl) {
                         builder.memoryCacheKeyExtras(
                             mapOf(com.nuvio.tv.core.image.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl)
                         )

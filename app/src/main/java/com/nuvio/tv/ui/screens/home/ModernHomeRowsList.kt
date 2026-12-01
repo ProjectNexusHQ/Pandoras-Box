@@ -51,7 +51,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.compose.ui.ExperimentalComposeUiApi
 import coil3.imageLoader
 import coil3.request.ImageRequest
-import com.nuvio.tv.core.image.posterArtworkForCard
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.MetaPreview
@@ -200,12 +199,12 @@ internal fun ModernHomeRowsList(
                     if (width <= 0 || height <= 0) continue
                     val landscapeCustomPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
                         !item.metaPreview?.landscapePoster.isNullOrBlank()
-                    val artwork = posterArtworkForCard(url, item.cardImageFallbackUrl(landscapeCustomPoster), width, height)
-                    val cacheKey = cardImageMemoryCacheKey(artwork.url, width, height, artwork.fallbackUrl)
+                    val fallbackUrl = item.cardImageFallbackUrl(landscapeCustomPoster)
+                    val cacheKey = cardImageMemoryCacheKey(url, width, height, fallbackUrl)
                     if (verticalPrefetchImageLoader.memoryCache?.get(cacheKey) != null) continue
                     verticalPrefetchImageLoader.execute(
                         ImageRequest.Builder(context)
-                            .data(artwork.url)
+                            .data(url)
                             .memoryCacheKey(cacheKey)
                             .size(width = width, height = height)
                             .build()
