@@ -14,6 +14,8 @@ A media player for Android TV and Google TV.
 
 ## Update
 
+Pandora’s Box 0.1.13 introduced the Android app ID `app.pandorasbox.tv`. For an earlier install, use Downloader code **4828806** to install the new app. Both copies can appear on your TV. Open the new copy and sign in again to restore synced profiles and catalogues. Set up any preferences or services you keep on that TV.
+
 Open **Settings → About → Check for updates**. Stable is the default. To try Beta, choose **Settings → About → Update channel → Beta**.
 
 [Latest release notes](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest) · [All releases](https://github.com/ProjectNexusHQ/Pandoras-Box/releases)

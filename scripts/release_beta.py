@@ -325,17 +325,22 @@ def build_release(version_name: str, version_code: int) -> list[Path]:
         cwd=ROOT,
         check=True,
     )
+    return stage_universal_apk(version_name, version_code, RELEASE_OUTPUT_DIR / version_name)
+
+
+def stage_universal_apk(version_name: str, version_code: int, output: Path) -> list[Path]:
     metadata = json.loads((APK_DIR / "output-metadata.json").read_text(encoding="utf-8"))
     [entry] = metadata["elements"]
     if (
-        metadata["applicationId"] != "app.nexusmedia.tv"
+        metadata["applicationId"] != "app.pandorasbox.tv"
         or entry["versionName"] != version_name
         or entry["versionCode"] != version_code
         or entry["filters"]
     ):
-        raise SystemExit("The built APK must match the requested universal Beta.")
+        raise SystemExit("The built APK must match the requested universal Pandora’s Box release.")
     source = APK_DIR / entry["outputFile"]
-    output = RELEASE_OUTPUT_DIR / version_name
+    if source.name.endswith("-unsigned.apk"):
+        raise SystemExit("The Pandora’s Box APK must be signed.")
     output.mkdir(parents=True, exist_ok=True)
     assets = [output / name for name in EXPECTED_ASSET_NAMES]
     for asset in assets:
