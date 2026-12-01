@@ -541,6 +541,7 @@ private fun TabbedGridContent(
                         item = item,
                         posterCardStyle = posterCardStyle,
                         focusRequester = focusReq,
+                        imageCrossfade = false,
                         isWatched = isItemWatched(item),
                         showReleaseInfo = true,
                         onFocused = { lastFocusedItemKey = itemKey },
@@ -946,6 +947,15 @@ private fun FollowLayoutContent(
     scrollToTopTrigger: Int = 0
 ) {
     val homeState = uiState.followLayoutHomeState
+    val sourceTabs = uiState.tabs.filterNot { it.isAllTab }
+    if (sourceTabs.none { it.isLoading || !it.catalogRow?.items.isNullOrEmpty() }) {
+        val message = sourceTabs.firstNotNullOfOrNull { it.error }
+            ?: stringResource(R.string.catalog_see_all_empty_title)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(message, color = NuvioTheme.colors.TextSecondary)
+        }
+        return
+    }
 
     if (homeState == null || (homeState.isLoading && homeState.catalogRows.isEmpty())) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
