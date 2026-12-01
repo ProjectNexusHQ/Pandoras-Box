@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nexus_media_app_name" translatable="false">Pandora’s Box</string>
+    <string name="nexus_media_app_name" translatable="false">Pandora\'s Box</string>
     <string name="nav_live_tv">Live TV</string>
     <string name="live_tv_xtream_title">Xtream source</string>
     <string name="live_tv_xtream_help">Enter your server and login details, or paste an Xtream playlist URL in the server field.</string>
