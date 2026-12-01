@@ -48,6 +48,7 @@ object ApkInstaller {
         background: Boolean,
         withDexMetadata: Boolean = true
     ) {
+        requireMatchingPackage(context, apkFile)
         val packageInstaller = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -92,6 +93,7 @@ object ApkInstaller {
      * offers to open it again.
      */
     fun launchSystemInstaller(context: Context, apkFile: File) {
+        requireMatchingPackage(context, apkFile)
         UpdateRelaunchReceiver.cancelReopen(context)
         val authority = "${BuildConfig.APPLICATION_ID}.fileprovider"
         val uri = FileProvider.getUriForFile(context, authority, apkFile)
@@ -102,6 +104,14 @@ object ApkInstaller {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         context.startActivity(intent)
+    }
+
+    private fun requireMatchingPackage(context: Context, apkFile: File) {
+        @Suppress("DEPRECATION")
+        val archive = context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+        require(archive?.packageName == context.packageName) {
+            "The update must use the installed app ID ${context.packageName}."
+        }
     }
 
     private fun PackageInstaller.Session.writeFile(name: String, file: File) {

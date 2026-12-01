@@ -10,7 +10,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$package = 'app.nexusmedia.tv'
+$package = 'app.pandorasbox.tv'
+$legacyPackage = 'app.nexusmedia.tv'
 $signer = '33becd569fc66b718a9b4988dd43b04982f19c8fd3c2c867e22bf433d4a97b8a'
 $state = Join-Path $Repo '.gradle/nexus-upstream'
 $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk'
@@ -186,19 +187,20 @@ if ((& $adb devices) -match "^$serial\s") {
     throw "The release test emulator port $serial is already in use."
 }
 
-function Get-InstalledPackage {
-    Invoke-Checked $adb @('-s', $serial, 'shell', 'dumpsys', 'package', $package)
+function Get-InstalledPackage([string]$ApplicationId) {
+    Invoke-Checked $adb @('-s', $serial, 'shell', 'dumpsys', 'package', $ApplicationId)
 }
 
-function Confirm-AppLaunch {
+function Confirm-AppLaunch([string]$ApplicationId) {
+    $packagePattern = [regex]::Escape($ApplicationId)
     $deadline = [DateTime]::UtcNow.AddSeconds(85)
     do {
-        $launch = & $adb -s $serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n "$package/com.nuvio.tv.launcher.AppIconDefault"
-        if (($launch -match '^Status: ok') -and ((& $adb -s $serial shell dumpsys activity activities) -match "topResumedActivity=.*$package/")) {
+        $launch = & $adb -s $serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n "$ApplicationId/com.nuvio.tv.launcher.AppIconDefault"
+        if (($launch -match '^Status: ok') -and ((& $adb -s $serial shell dumpsys activity activities) -match "topResumedActivity=.*$packagePattern/")) {
             $dump = & $adb -s $serial shell uiautomator dump --compressed /data/local/tmp/nexus-release-ui.xml
             if ($dump -match 'dumped to') {
                 $ui = (& $adb -s $serial shell cat /data/local/tmp/nexus-release-ui.xml) -join ''
-                if ($ui -match 'package="app\.nexusmedia\.tv"') { return }
+                if ($ui -match ('package="' + $packagePattern + '"')) { return }
             }
         }
         Start-Sleep -Seconds 2
@@ -208,7 +210,8 @@ function Confirm-AppLaunch {
 
 $emulatorArgs = @(
     '-avd', $avd, '-port', '5584', '-no-window', '-no-snapshot', '-no-boot-anim',
-    '-cores', '4', '-memory', '2048', '-gpu', 'host'
+    '-cores', '4', '-memory', '2048', '-gpu', 'host',
+    '-data', (Join-Path $Output 'disposable-upgrade-userdata.img')
 )
 $emulatorLog = Join-Path $Output 'emulator.log'
 $emulatorErrors = Join-Path $Output 'emulator-error.log'
@@ -231,12 +234,20 @@ try {
 
     foreach ($baseline in @($StableApk, $BetaApk) | Where-Object { $_ } | Select-Object -Unique) {
         Confirm-ApkSignature $baseline
-        if ((& $adb -s $serial shell pm path $package) -match '^package:') {
-            Invoke-Checked $adb @('-s', $serial, 'uninstall', $package)
+        $badging = Invoke-Checked "$tools/aapt.exe" @('dump', 'badging', $baseline)
+        $manifestPackage = [regex]::Match(($badging -join [Environment]::NewLine), "(?m)^package: name='([^']+)'")
+        $baselineId = $manifestPackage.Groups[1].Value
+        if ($baselineId -cnotin @($package, $legacyPackage)) {
+            throw 'The baseline is not a Pandora''s Box APK.'
+        }
+        foreach ($installedId in @($package, $legacyPackage)) {
+            if ((& $adb -s $serial shell pm path $installedId) -match '^package:') {
+                Invoke-Checked $adb @('-s', $serial, 'uninstall', $installedId)
+            }
         }
         Invoke-Checked $adb @('-s', $serial, 'install', $baseline)
-        Confirm-AppLaunch
-        $before = Get-InstalledPackage
+        Confirm-AppLaunch $baselineId
+        $before = Get-InstalledPackage $baselineId
         $id = $before | Where-Object { $_ -match '^\s+appId=\d+$' } | Select-Object -First 1
         $installedAt = $before | Where-Object { $_ -match '^\s+firstInstallTime=' } | Select-Object -First 1
         if (!$id -or !$installedAt) { throw 'Could not read the original Android app installation.' }
@@ -245,15 +256,26 @@ try {
         if ($SmallApks -and $baseline -eq $BetaApk) {
             $upgradeApk = Join-Path $Output $intelName
         }
-        Invoke-Checked $adb @('-s', $serial, 'install', '-r', $upgradeApk)
-        Confirm-AppLaunch
-        $after = Get-InstalledPackage
-        if ($after -notcontains $id -or $after -notcontains $installedAt -or
-            !($after -match "^\s+versionCode=$VersionCode\b") -or
+        $samePackage = $baselineId -ceq $package
+        $installArgs = @('-s', $serial, 'install')
+        if ($samePackage) { $installArgs += '-r' }
+        Invoke-Checked $adb ($installArgs + $upgradeApk)
+        Confirm-AppLaunch $package
+        $after = Get-InstalledPackage $package
+        if (!($after -match "^\s+versionCode=$VersionCode\b") -or
             !($after -match "^\s+versionName=$([regex]::Escape($VersionName))$")) {
-            throw 'The APK did not upgrade the existing Android TV installation.'
+            throw 'The Android TV APK has a different version from the verified release.'
         }
-        Write-Output "TV upgrade passed from $((Split-Path (Split-Path $baseline -Parent) -Leaf)) to $VersionName using $((Split-Path $upgradeApk -Leaf))."
+        $previous = if ($samePackage) { $after } else { Get-InstalledPackage $baselineId }
+        if ($previous -notcontains $id -or $previous -notcontains $installedAt) {
+            throw 'The original Android TV installation was replaced.'
+        }
+        if ($samePackage) {
+            Write-Output "TV in-place upgrade passed to $VersionName using $((Split-Path $upgradeApk -Leaf))."
+        } else {
+            if ($after -contains $id) { throw 'Android did not assign a separate app ID.' }
+            Write-Output "TV fresh installation passed alongside $baselineId using $((Split-Path $upgradeApk -Leaf))."
+        }
     }
 } finally {
     if (((& $adb devices) -match "^$serial\s") -and ((& $adb -s $serial emu avd name | Select-Object -First 1) -eq $avd)) {
