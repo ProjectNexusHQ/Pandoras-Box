@@ -105,6 +105,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.imageLoader
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import com.nuvio.tv.core.image.posterArtworkForCard
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.request.transformations
@@ -680,37 +681,19 @@ internal fun ModernRowSection(
                 ).roundToPx()
             }
             val cwHeightPx = with(density) { continueWatchingCardHeight.roundToPx() }
-            fun imageUrlAndKey(item: ModernCarouselItem): Pair<String, MemoryCache.Key>? {
+            fun imageUrlAndKey(item: ModernCarouselItem, widthPx: Int, heightPx: Int): Pair<String, MemoryCache.Key>? {
                 return when (val payload = item.payload) {
-                    is ModernPayload.Catalog -> {
-                        val url = item.imageUrl ?: return null
-                        val metrics = item.catalogCardMetrics(
-                            useLandscapePosters = useLandscapePosters,
-                            portraitCardWidth = portraitCatalogCardWidth,
-                            portraitCardHeight = portraitCatalogCardHeight,
-                            landscapeCardWidth = landscapeCatalogCardWidth,
-                            landscapeCardHeight = landscapeCatalogCardHeight
-                        )
-                        val widthPx = with(density) { metrics.width.roundToPx() }
-                        val heightPx = with(density) { metrics.height.roundToPx() }
+                    is ModernPayload.Catalog, is ModernPayload.CollectionFolder -> {
+                        val url = item.imageUrl?.takeUnless { it.isPlaceholder() } ?: return null
                         val landscapeCustomPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
                             !item.metaPreview?.landscapePoster.isNullOrBlank()
-                        url to cardImageMemoryCacheKey(url, widthPx, heightPx, item.cardImageFallbackUrl(landscapeCustomPoster))
-                    }
-                    is ModernPayload.CollectionFolder -> {
-                        val url = item.imageUrl ?: return null
-                        val metrics = item.catalogCardMetrics(
-                            useLandscapePosters = useLandscapePosters,
-                            portraitCardWidth = portraitCatalogCardWidth,
-                            portraitCardHeight = portraitCatalogCardHeight,
-                            landscapeCardWidth = landscapeCatalogCardWidth,
-                            landscapeCardHeight = landscapeCatalogCardHeight
+                        val artwork = posterArtworkForCard(
+                            url,
+                            item.cardImageFallbackUrl(landscapeCustomPoster),
+                            widthPx,
+                            heightPx,
                         )
-                        val widthPx = with(density) { metrics.width.roundToPx() }
-                        val heightPx = with(density) { metrics.height.roundToPx() }
-                        val landscapeCustomPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
-                            !item.metaPreview?.landscapePoster.isNullOrBlank()
-                        url to cardImageMemoryCacheKey(url, widthPx, heightPx, item.cardImageFallbackUrl(landscapeCustomPoster))
+                        artwork.url to cardImageMemoryCacheKey(artwork.url, widthPx, heightPx, artwork.fallbackUrl)
                     }
                     is ModernPayload.ContinueWatching -> {
                         // Use the same model and cache key the card computes so the prefetch warms the entry the card actually reads.
@@ -728,7 +711,7 @@ internal fun ModernRowSection(
             }
             fun enqueueIfNeeded(item: ModernCarouselItem, widthPx: Int, heightPx: Int) {
                 if (widthPx <= 0 || heightPx <= 0) return
-                val (url, cacheKey) = imageUrlAndKey(item) ?: return
+                val (url, cacheKey) = imageUrlAndKey(item, widthPx, heightPx) ?: return
                 if (imageLoader.memoryCache?.get(cacheKey) != null) return
                 val payload = item.payload
                 val blur = payload is ModernPayload.ContinueWatching &&
@@ -1187,11 +1170,6 @@ private fun ModernCarouselCard(
     } else {
         item.imageUrl ?: item.heroPreview.poster ?: item.heroPreview.backdrop
     }
-    val imageUrl = when {
-        payload == null -> baseImageUrl
-        !payload.focusGifEnabled -> baseImageUrl
-        else -> baseImageUrl
-    }
     // GIF overlay: shown on top of the base image only when focused and loaded
     val focusGifUrl = when {
         payload == null -> null
@@ -1220,21 +1198,26 @@ private fun ModernCarouselCard(
         with(density) { cardHeight.roundToPx() }.coerceAtLeast(1)
     }
 
+    val isLandscapeCustomPoster = useLandscapeOverlayTreatment && !effectiveIgnoreLandscapePoster &&
+        !item.metaPreview?.landscapePoster.isNullOrBlank()
+    val fallbackUrl = item.cardImageFallbackUrl(isLandscapeCustomPoster)
+    val artwork = remember(baseImageUrl, fallbackUrl, requestWidthPx, requestHeightPx) {
+        baseImageUrl?.let { posterArtworkForCard(it, fallbackUrl, requestWidthPx, requestHeightPx) }
+    }
+    val imageUrl = artwork?.url
     val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(imageUrl)
     var customPosterLoadFailed by remember(imageUrl) { mutableStateOf(false) }
-    val imageModel = remember(context, imageUrl, requestWidthPx, requestHeightPx, revalidationKey, isCollectionFolder) {
-        imageUrl?.let {
-            val isLandscapeCustomPoster = useLandscapeOverlayTreatment && !effectiveIgnoreLandscapePoster && !item.metaPreview?.landscapePoster.isNullOrBlank()
-            val fallbackUrl = item.cardImageFallbackUrl(isLandscapeCustomPoster)
+    val imageModel = remember(context, artwork, requestWidthPx, requestHeightPx, revalidationKey, isCollectionFolder) {
+        artwork?.let {
             val builder = ImageRequest.Builder(context)
-                .data(it)
-                .crossfade(true)
-                .memoryCacheKey(cardImageMemoryCacheKey(it, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey))
+                .data(it.url)
+                .crossfade(false)
+                .memoryCacheKey(cardImageMemoryCacheKey(it.url, requestWidthPx, requestHeightPx, it.fallbackUrl, revalidationKey))
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (isCollectionFolder) builder.collectionCover()
             if (revalidationKey > 0) {
                 builder.placeholderMemoryCacheKey(
-                    cardImageMemoryCacheKey(it, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey - 1)
+                    cardImageMemoryCacheKey(it.url, requestWidthPx, requestHeightPx, it.fallbackUrl, revalidationKey - 1)
                 )
             }
             builder.build()

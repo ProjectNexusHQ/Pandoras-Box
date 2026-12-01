@@ -105,6 +105,14 @@ data class FolderTab(
     val isAllTab: Boolean = false
 )
 
+private fun FolderTab.failed(message: String): FolderTab = copy(
+    isLoading = false,
+    error = message,
+    catalogRow = catalogRow
+        ?.takeUnless { it.items.firstOrNull()?.poster == PLACEHOLDER_IMAGE_URL }
+        ?.copy(isLoading = false)
+)
+
 data class FolderDetailGridFocusState(
     val verticalScrollIndex: Int = 0,
     val verticalScrollOffset: Int = 0,
@@ -511,7 +519,10 @@ class FolderDetailViewModel @Inject constructor(
             loadedRows
         }
 
-        if (allRows.isEmpty()) return
+        if (allRows.isEmpty()) {
+            _uiState.update { it.copy(followLayoutHomeState = null) }
+            return
+        }
 
         val homeRows = allRows.map { HomeRow.Catalog(it) }
         // Only include real (non-placeholder) rows in grid items
@@ -773,13 +784,12 @@ class FolderDetailViewModel @Inject constructor(
                 _uiState.update { state ->
                     val tabs = state.tabs.toMutableList()
                     if (tabIndex < tabs.size) {
-                        tabs[tabIndex] = tabs[tabIndex].copy(
-                            isLoading = false,
-                            error = appContext.getString(R.string.addon_error_not_found)
-                        )
+                        tabs[tabIndex] = tabs[tabIndex].failed(appContext.getString(R.string.addon_error_not_found))
                     }
                     state.copy(tabs = tabs)
                 }
+                rebuildAllTab()
+                rebuildFollowLayoutState()
                 return@launch
             }
 
@@ -838,7 +848,7 @@ class FolderDetailViewModel @Inject constructor(
                         _uiState.update { state ->
                             val tabs = state.tabs.toMutableList()
                             if (tabIndex < tabs.size) {
-                                tabs[tabIndex] = tabs[tabIndex].copy(isLoading = false, error = result.message)
+                                tabs[tabIndex] = tabs[tabIndex].failed(result.message)
                             }
                             state.copy(tabs = tabs)
                         }
@@ -1091,11 +1101,7 @@ class FolderDetailViewModel @Inject constructor(
                             val tabs = s.tabs.toMutableList()
                             val current = tabs.getOrNull(tabIndex)
                             if (current != null) {
-                                tabs[tabIndex] = current.copy(
-                                    isLoading = false,
-                                    error = result.message,
-                                    catalogRow = current.catalogRow?.copy(isLoading = false)
-                                )
+                                tabs[tabIndex] = current.failed(result.message)
                             }
                             s.copy(tabs = tabs)
                         }
@@ -1154,11 +1160,7 @@ class FolderDetailViewModel @Inject constructor(
                             val tabs = s.tabs.toMutableList()
                             val current = tabs.getOrNull(tabIndex)
                             if (current != null) {
-                                tabs[tabIndex] = current.copy(
-                                    isLoading = false,
-                                    error = result.message,
-                                    catalogRow = current.catalogRow?.copy(isLoading = false)
-                                )
+                                tabs[tabIndex] = current.failed(result.message)
                             }
                             s.copy(tabs = tabs)
                         }
@@ -1246,6 +1248,7 @@ class FolderDetailViewModel @Inject constructor(
     }
 
     fun onItemFocused(item: MetaPreview) {
+        if (item.poster == PLACEHOLDER_IMAGE_URL) return
         // Clear enriching for previous item immediately.
         if (_enrichingItemId.value != null && _enrichingItemId.value != item.id) {
             _enrichingItemId.value = null
@@ -1602,6 +1605,7 @@ class FolderDetailViewModel @Inject constructor(
      * Mirrors HomeViewModel.preloadAdjacentItem behavior.
      */
     fun preloadAdjacentItem(item: MetaPreview) {
+        if (item.poster == PLACEHOLDER_IMAGE_URL) return
         if (item.id in enrichedItemIds) return
         if (item.id in prefetchedTmdbIds || item.id in prefetchedExternalMetaIds) return
         if (pendingAdjacentPrefetchItemId == item.id) return
