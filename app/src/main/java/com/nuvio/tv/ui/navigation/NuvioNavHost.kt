@@ -24,6 +24,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,10 +50,14 @@ import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
 import com.nuvio.tv.ui.screens.addon.CatalogOrderScreen
 import com.nuvio.tv.ui.screens.library.LibraryScreen
 import com.nuvio.tv.data.livetv.LiveChannel
+import com.nuvio.tv.data.livetv.LiveTvPlayer
 import com.nuvio.tv.ui.screens.livetv.LiveTvHomeShortcuts
+import com.nuvio.tv.ui.screens.livetv.LIVE_TV_GUIDE_STATE
 import com.nuvio.tv.ui.screens.livetv.LiveTvScreen
+import com.nuvio.tv.ui.screens.livetv.LiveTvVlcScreen
 import com.nuvio.tv.ui.screens.livetv.rememberLiveTvHomeShortcutsVisible
 import com.nuvio.tv.ui.screens.player.LiveTvPlayerControls
+import com.nuvio.tv.ui.screens.livetv.LiveTvArchivePlayback
 import com.nuvio.tv.ui.screens.livetv.LiveTvViewModel
 import com.nuvio.tv.ui.screens.player.PlayerExitReason
 import com.nuvio.tv.ui.screens.player.PlayerScreen
@@ -130,25 +135,56 @@ private fun PlaybackNavHost(
     fun playLiveChannel(
         channel: LiveChannel,
         fromRoute: String,
+        channelList: List<LiveChannel>? = null,
+        guide: Bundle? = null,
         releasePrevious: (() -> Unit)? = null
     ): Boolean {
         val origin = navController.currentBackStackEntry ?: return false
         if (origin.destination.route != fromRoute) return false
         val clickedAt = SystemClock.elapsedRealtime()
-        val url = liveTv.tune(channel) ?: return false
-        releasePrevious?.invoke()
-        navController.navigate(
+        val url = liveTv.tune(channel, channelList) ?: return false
+        val state = liveTv.state.value
+        val route = if (state.player == LiveTvPlayer.LIBVLC) {
+            Screen.LiveTvVlc.createRoute(state.profileId, channel.id)
+        } else {
             Screen.Player.createRoute(
                 streamUrl = url,
                 title = channel.name,
                 contentType = "channel",
                 contentName = channel.name,
                 launchStartedAtMs = clickedAt,
-                profileId = liveTv.state.value.profileId,
+                profileId = state.profileId,
                 liveChannelId = channel.id
             )
-        ) {
+        }
+        releasePrevious?.invoke()
+        navController.navigate(route) {
             if (releasePrevious != null) popUpTo(origin.destination.id) { inclusive = true }
+        }
+        if (guide != null) navController.currentBackStackEntry?.savedStateHandle?.set(LIVE_TV_GUIDE_STATE, guide)
+        return true
+    }
+
+    fun playLiveArchive(
+        media: LiveTvArchivePlayback,
+        origin: NavBackStackEntry,
+        replacePlayer: Boolean = false,
+        releasePrevious: (() -> Unit)? = null
+    ): Boolean {
+        if (navController.currentBackStackEntry != origin || liveTv.state.value.profileId != media.profileId) return false
+        val route = Screen.Player.createRoute(
+            streamUrl = media.url,
+            title = media.title,
+            contentName = media.title,
+            filename = media.filename,
+            contentType = "channel".takeIf { media.resumeChannelId != null },
+            startFromBeginning = true,
+            profileId = media.profileId,
+            liveChannelId = media.resumeChannelId
+        )
+        releasePrevious?.invoke()
+        navController.navigate(route) {
+            if (replacePlayer) popUpTo(origin.destination.id) { inclusive = true }
         }
         return true
     }
@@ -331,7 +367,7 @@ private fun PlaybackNavHost(
             val liveShortcutsVisible = rememberLiveTvHomeShortcutsVisible(liveTv)
             HomeScreen(
                 liveTvShortcuts = if (liveShortcutsVisible) {
-                    { LiveTvHomeShortcuts(liveTv) { channel -> playLiveChannel(channel, Screen.Home.route) } }
+                    { LiveTvHomeShortcuts(liveTv) { channel, list -> playLiveChannel(channel, Screen.Home.route, list) } }
                 } else null,
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     val heroBackdrop = HeroBackdropState.consumeAndClear()
@@ -1013,9 +1049,14 @@ private fun PlaybackNavHost(
                         viewModel = liveTv,
                         currentId = liveChannelId,
                         profileId = liveProfileId,
-                        onTune = { channel, release ->
+                        startOver = backStackEntry.arguments?.getString("startFromBeginning") == "true",
+                        initialGuide = backStackEntry.savedStateHandle.get<Bundle>(LIVE_TV_GUIDE_STATE),
+                        onTune = { channel, list, guide, release ->
                             if (navController.currentBackStackEntry != backStackEntry) false
-                            else playLiveChannel(channel, Screen.Player.route, release)
+                            else playLiveChannel(channel, Screen.Player.route, list, guide, release)
+                        },
+                        onPlayArchive = { media, release ->
+                            playLiveArchive(media, backStackEntry, replacePlayer = true, releasePrevious = release)
                         }
                     )
                 } else null,
@@ -1343,8 +1384,36 @@ private fun PlaybackNavHost(
             )
         }
 
-        rootComposable(Screen.LiveTv.route) {
-            LiveTvScreen(liveTv) { channel -> playLiveChannel(channel, Screen.LiveTv.route) }
+        rootComposable(Screen.LiveTv.route) { entry ->
+            LiveTvScreen(
+                viewModel = liveTv,
+                onPlay = { channel, list, guide -> playLiveChannel(channel, Screen.LiveTv.route, list, guide) },
+                onPlayArchive = { playLiveArchive(it, entry) },
+                onOpenSettings = {
+                    navController.navigate(Screen.Settings.route)
+                    navController.currentBackStackEntry?.savedStateHandle?.set("openLiveTvSettings", true)
+                }
+            )
+        }
+
+        composable(
+            route = Screen.LiveTvVlc.route,
+            arguments = listOf(
+                navArgument("profileId") { type = NavType.IntType },
+                navArgument("channelId") { type = NavType.LongType }
+            )
+        ) { entry ->
+            val args = requireNotNull(entry.arguments)
+            LiveTvVlcScreen(
+                viewModel = liveTv,
+                profileId = args.getInt("profileId"),
+                initialChannelId = args.getLong("channelId"),
+                initialBrowse = entry.savedStateHandle.get<Bundle>(LIVE_TV_GUIDE_STATE),
+                onPlayArchive = { playLiveArchive(it, entry, replacePlayer = true) },
+                onExit = {
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                }
+            )
         }
 
         rootComposable(Screen.Library.route) {
@@ -1380,8 +1449,12 @@ private fun PlaybackNavHost(
             )
         }
 
-        rootComposable(Screen.Settings.route) {
+        rootComposable(Screen.Settings.route) { entry ->
+            val startInLiveTv by entry.savedStateHandle.getStateFlow("openLiveTvSettings", false)
+                .collectAsStateWithLifecycle()
             SettingsScreen(
+                liveTv = liveTv,
+                startInLiveTv = startInLiveTv,
                 showBuiltInHeader = !hideBuiltInHeaders,
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onNavigateToPlugins = { navController.navigate(Screen.Plugins.route) },
