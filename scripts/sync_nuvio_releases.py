@@ -12,12 +12,13 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from shutil import copyfile
 
-from release_beta import parse_versions, updated_build_file
+from release_beta import BRANDED_APK, LEGACY_APK, parse_versions, updated_build_file
 
 UPSTREAM = "NuvioMedia/NuvioTV"
 FORK = "ProjectNexusHQ/Pandoras-Box"
-ASSET = "Nexus-Media.apk"
+ASSET = LEGACY_APK
 INTEL_ASSET = "Nexus-Media-x86-x86_64.apk"
 DEVICE_ASSETS = (
     "Nexus-Media-arm64-v8a.apk",
@@ -265,12 +266,15 @@ def current_publications(repo):
 
 
 def expected_asset_digests(plan):
+    expected = {ASSET: plan["digest"]}
+    if plan.get("branded_installer"):
+        expected[BRANDED_APK] = plan["digest"]
     devices = plan.get("device_digests")
     if devices is None:
-        return {ASSET: plan["digest"]}
+        return expected
     if not isinstance(devices, dict) or set(devices) != set(DEVICE_ASSETS):
         raise SyncError("Device APKs must match the complete release asset set.")
-    return {ASSET: plan["digest"], **devices}
+    return {**expected, **devices}
 
 
 def finish_release(repo, pending):
@@ -295,7 +299,11 @@ def finish_release(repo, pending):
         # Push the exact tested source and tag together. The pending plan supports retries after a network failure.
         git(repo, "push", "--atomic", "origin", f'{plan["commit"]}:{ref}', f'{plan["commit"]}:refs/tags/{tag}')
         notes = pending.with_suffix(".md")
+        installer = BRANDED_APK if plan.get("branded_installer") else ASSET
         notes.write_text(
+            f"[**Download Pandora’s Box APK**](https://github.com/{FORK}/releases/download/{tag}/{installer})\n\n"
+            f"[Install and update instructions](https://github.com/{FORK}#install)\n\n"
+            "## Changes\n\n"
             f'Includes [Nuvio TV {plan["upstream"]}](https://github.com/{UPSTREAM}/releases/tag/{plan["upstream"]}).\n\n'
             "Pandora’s Box is a fork of Nuvio TV.\n\n"
             "Automatic checks verified the Android TV upgrade before publication.\n",
@@ -399,9 +407,11 @@ def sync_channel(repo, state, channel, upstream, check):
             or git(build_workspace, "status", "--porcelain").stdout.strip()):
         raise SyncError(f"The build checkout changed during verification: {build_workspace}.")
     apk = output / ASSET
+    copyfile(apk, output / BRANDED_APK)
     plan = {"channel": channel, "tag": f"v{version[0]}", "upstream": tag,
             "base": base, "commit": commit, "apk": str(apk), "digest": digest(apk),
             "stable": stable["tag_name"], "beta": beta and beta["tag_name"]}
+    plan["branded_installer"] = True
     plan["device_digests"] = {name: digest(output / name) for name in DEVICE_ASSETS}
     write_json(pending, plan)
     finish_release(repo, pending)

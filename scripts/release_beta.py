@@ -20,7 +20,9 @@ DEFAULT_BETA_NOTICE = (
     "## This is a beta version intended for testing only. Expect breaking changes "
     "in updates. Normal users are advised to wait for the stable release."
 )
-EXPECTED_ASSET_NAMES = ["Nexus-Media.apk"]
+BRANDED_APK = "Pandoras-Box.apk"
+LEGACY_APK = "Nexus-Media.apk"
+EXPECTED_ASSET_NAMES = [BRANDED_APK, LEGACY_APK]
 VERSION_NAME_RE = re.compile(r'(?m)^(\s*versionName\s*=\s*")([^"]+)(")')
 VERSION_CODE_RE = re.compile(r"(?m)^(\s*versionCode\s*=\s*)(\d+)")
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
@@ -333,10 +335,12 @@ def build_release(version_name: str, version_code: int) -> list[Path]:
     ):
         raise SystemExit("The built APK must match the requested universal Beta.")
     source = APK_DIR / entry["outputFile"]
-    target = RELEASE_OUTPUT_DIR / version_name / EXPECTED_ASSET_NAMES[0]
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, target)
-    return [target]
+    output = RELEASE_OUTPUT_DIR / version_name
+    output.mkdir(parents=True, exist_ok=True)
+    assets = [output / name for name in EXPECTED_ASSET_NAMES]
+    for asset in assets:
+        shutil.copy2(source, asset)
+    return assets
 
 
 def commit_tag_push(

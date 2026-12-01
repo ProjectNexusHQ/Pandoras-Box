@@ -1,15 +1,23 @@
 # Pandora’s Box
 
-<img src="assets/brand/app_logo_mark.png" width="144" alt="Pandora’s Box chest emblem">
+<img src="assets/brand/app_logo_mark.png" width="120" alt="Pandora’s Box chest emblem">
 
-Pandora’s Box is a fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV).
+A media player for Android TV and Google TV.
 
 ## Install
 
-Enter [**8724577**](https://aftv.news/8724577) in Downloader on Android TV or Google TV, or [download the current Stable APK](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Nexus-Media.apk).
+1. Open Downloader on your TV.
+2. Enter [**4828806**](https://aftv.news/4828806).
+3. Choose **Install**, then open Pandora’s Box.
 
-## Updates
+[**Download Pandora’s Box APK**](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Pandoras-Box.apk)
 
-Stable is selected by default. Choose **Settings → About → Update channel → Beta** to receive Beta builds in the same app. [View releases](https://github.com/ProjectNexusHQ/Pandoras-Box/releases)
+## Update
 
-Licensed under the [GNU General Public License v3.0](./LICENSE).
+Open **Settings → About → Check for updates**. Stable is the default. To try Beta, choose **Settings → About → Update channel → Beta**.
+
+[Latest release notes](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest) · [All releases](https://github.com/ProjectNexusHQ/Pandoras-Box/releases)
+
+[Contributing](docs/CONTRIBUTING.md) · [Build and release guide](scripts/RELEASING.md)
+
+Based on [Nuvio TV](https://github.com/NuvioMedia/NuvioTV). Licensed under the [GNU General Public License v3.0](./LICENSE).

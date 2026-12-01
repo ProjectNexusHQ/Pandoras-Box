@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from sync_nuvio_releases import (
     ASSET,
+    BRANDED_APK,
     DEVICE_ASSETS,
     SyncError,
     build_worktrees,
@@ -77,9 +78,10 @@ class UpstreamReleaseTests(unittest.TestCase):
     def test_marks_stable_latest_only_on_publication(self):
         with TemporaryDirectory(dir=Path.cwd()) as temporary:
             repo = Path(temporary)
-            names = [ASSET, *DEVICE_ASSETS]
+            names = [ASSET, BRANDED_APK, *DEVICE_ASSETS]
             for name in names:
                 (repo / name).write_bytes(name.encode("ascii"))
+            (repo / BRANDED_APK).write_bytes((repo / ASSET).read_bytes())
             digests = {name: digest(repo / name) for name in names}
             previous = release("v0.1.3")
             draft = release("v0.1.5", draft=True)
@@ -88,6 +90,7 @@ class UpstreamReleaseTests(unittest.TestCase):
             pending = repo / "pending-stable.json"
             pending.write_text(json.dumps({
                 "tag": draft["tag_name"], "channel": "stable", "apk": str(repo / ASSET),
+                "branded_installer": True,
                 "digest": digests[ASSET], "device_digests": {name: digests[name] for name in DEVICE_ASSETS},
                 "upstream": "1.2.0-beta.4", "base": "previous",
                 "commit": "tested", "stable": previous["tag_name"], "beta": None,
@@ -107,7 +110,9 @@ class UpstreamReleaseTests(unittest.TestCase):
 
             create, publish = (call.args for call in gh.call_args_list)
             self.assertEqual(create[1:3], ("release", "create"))
-            self.assertEqual(create[4:8], tuple(repo / name for name in names))
+            self.assertEqual(create[4:4 + len(names)], tuple(repo / name for name in names))
+            notes = pending.with_suffix(".md").read_text(encoding="utf-8")
+            self.assertIn(f"/releases/download/{draft['tag_name']}/{BRANDED_APK}", notes)
             self.assertIn("--draft", create)
             self.assertIn("--latest=false", create)
             self.assertEqual(publish[1:3], ("release", "edit"))
