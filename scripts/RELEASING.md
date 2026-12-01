@@ -20,7 +20,7 @@ The **Nexus Media Upstream Releases** Windows task runs at sign-in and hourly wh
 
 Beta and Stable both publish the universal `Nexus-Media.apk` and smaller signed APKs for ARM64, ARMv7 and Intel. The TV updater selects the matching download. Both Intel architectures share one asset for compatibility with existing installations. The smaller builds use the pinned Android NDK r29 (`29.0.14206865`) at `.gradle/nexus-upstream/toolchains/android-ndk-r29`. The verification output keeps the native debug symbols separately for crash diagnosis.
 
-A tested Stable release becomes the APK served by Downloader code **6234336**. The task records its last result in `.gradle/nexus-upstream/last-run.json`. A merge conflict leaves its worktree at `.gradle/nexus-upstream/preview-<channel>-<upstream-tag>`. Resolve and commit the merge there so a later run can build it. Failed builds include a verification log in `.gradle/nexus-upstream/candidates/<version>/verification.log`.
+A tested Stable release becomes the APK served by Downloader code **8724577**. The task records its last result in `.gradle/nexus-upstream/last-run.json`. A merge conflict leaves its worktree at `.gradle/nexus-upstream/preview-<channel>-<upstream-tag>`. Resolve and commit the merge there so a later run can build it. Failed builds include a verification log in `.gradle/nexus-upstream/candidates/<version>/verification.log`.
 
 The default build checkouts are `.gradle/nexus-upstream/build-stable` and `.gradle/nexus-upstream/build-beta`. The release PC can reuse existing compiled checkouts by recording their directory names under `stable` and `beta` in `.gradle/nexus-upstream/build-worktrees.json`. Build checkouts must belong to Pandora’s Box and have a clean, detached HEAD.
 
