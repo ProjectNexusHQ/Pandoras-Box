@@ -263,7 +263,6 @@ private fun FolderCard(
     val shape = RoundedCornerShape(posterCardStyle.cornerRadius)
     val cardDepthStyle = LocalCardDepthStyle.current
     val activeImageUrl = collectionFolderCardImageUrl(folder, isFocused)
-    val coverRequest = rememberCollectionFolderCover(activeImageUrl)
     val loadedCover = remember(activeImageUrl) { mutableStateOf<Image?>(null) }
     val cardGlow = rememberArtworkBackedCardGlow(
         cover = loadedCover.value,
@@ -306,15 +305,14 @@ private fun FolderCard(
                     style = cardDepthStyle
                 )
         ) {
-            if (coverRequest != null) {
-                AsyncImage(
-                    model = coverRequest,
+            if (activeImageUrl != null) {
+                CollectionFolderCover(
+                    url = activeImageUrl,
                     contentDescription = if (folder.hideTitle) folder.title else null,
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(shape),
-                    contentScale = ContentScale.FillBounds,
-                    onSuccess = { loadedCover.value = it.result.image }
+                    onLoaded = { loadedCover.value = it }
                 )
             } else if (!folder.coverEmoji.isNullOrBlank()) {
                 Box(

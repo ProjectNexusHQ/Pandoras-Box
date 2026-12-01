@@ -109,6 +109,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.request.transformations
 import com.nuvio.tv.core.image.collectionCover
+import com.nuvio.tv.core.image.tvCardArtwork
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.CardDepthSurface
@@ -717,10 +718,14 @@ internal fun ModernRowSection(
                     ImageRequest.Builder(context)
                         .data(url)
                         .memoryCacheKey(cacheKey)
-                        .size(width = widthPx, height = heightPx)
                         .apply {
-                            if (blur) transformations(com.nuvio.tv.ui.util.BlurTransformation())
-                            if (payload is ModernPayload.CollectionFolder) collectionCover()
+                            if (payload is ModernPayload.ContinueWatching) {
+                                size(width = widthPx, height = heightPx)
+                                if (blur) transformations(com.nuvio.tv.ui.util.BlurTransformation())
+                            } else {
+                                tvCardArtwork(widthPx, heightPx)
+                                if (payload is ModernPayload.CollectionFolder) collectionCover()
+                            }
                         }
                         .build()
                 )
@@ -1203,7 +1208,7 @@ private fun ModernCarouselCard(
                 .data(url)
                 .crossfade(false)
                 .memoryCacheKey(cardImageMemoryCacheKey(url, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey))
-                .size(width = requestWidthPx, height = requestHeightPx)
+                .tvCardArtwork(requestWidthPx, requestHeightPx)
             if (isCollectionFolder) builder.collectionCover()
             if (revalidationKey > 0) {
                 builder.placeholderMemoryCacheKey(

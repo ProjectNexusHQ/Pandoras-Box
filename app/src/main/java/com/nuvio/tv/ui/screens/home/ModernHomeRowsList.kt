@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.core.image.tvCardArtwork
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -206,7 +207,7 @@ internal fun ModernHomeRowsList(
                         ImageRequest.Builder(context)
                             .data(url)
                             .memoryCacheKey(cacheKey)
-                            .size(width = width, height = height)
+                            .tvCardArtwork(width, height)
                             .build()
                     )
                 }
