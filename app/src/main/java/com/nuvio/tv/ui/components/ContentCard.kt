@@ -76,7 +76,6 @@ import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.theme.NuvioTheme
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.nuvio.tv.core.image.posterArtworkForCard
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.nuvio.tv.ui.util.localizedGenreLabel
@@ -266,7 +265,7 @@ fun ContentCard(
             !alwaysBackdropWithLogo &&
             !item.landscapePoster.isNullOrBlank()
 
-        val sourceUrl = if (globalLandscape) {
+        val imageUrl = if (globalLandscape) {
             effectiveLandscapePoster ?: item.background ?: item.poster
         } else if (useLandscapeAsExpanded) {
             item.landscapePoster
@@ -275,12 +274,8 @@ fun ContentCard(
         } else {
             item.poster
         }
-        val artwork = remember(sourceUrl, item.rawPosterUrl, requestWidthPx, requestHeightPx) {
-            sourceUrl?.let { posterArtworkForCard(it, item.rawPosterUrl, requestWidthPx, requestHeightPx) }
-        }
-        val imageUrl = artwork?.url
         val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(imageUrl)
-        val imageModel = remember(artwork, requestWidthPx, requestHeightPx, revalidationKey) {
+        val imageModel = remember(imageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
             val builder = ImageRequest.Builder(context)
                 .data(imageUrl)
                 .crossfade(false)
@@ -289,8 +284,8 @@ fun ContentCard(
             if (revalidationKey > 0) {
                 builder.placeholderMemoryCacheKey("${imageUrl}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")
             }
-            val fallbackUrl = artwork?.fallbackUrl
-            if (fallbackUrl != null) {
+            val fallbackUrl = item.rawPosterUrl
+            if (!fallbackUrl.isNullOrBlank() && fallbackUrl != imageUrl) {
                 builder.memoryCacheKeyExtras(
                     mapOf(com.nuvio.tv.core.image.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl)
                 )

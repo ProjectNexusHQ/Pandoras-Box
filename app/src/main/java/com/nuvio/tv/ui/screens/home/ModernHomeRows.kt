@@ -105,7 +105,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.imageLoader
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
-import com.nuvio.tv.core.image.posterArtworkForCard
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.request.transformations
@@ -687,13 +686,8 @@ internal fun ModernRowSection(
                         val url = item.imageUrl?.takeUnless { it.isPlaceholder() } ?: return null
                         val landscapeCustomPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
                             !item.metaPreview?.landscapePoster.isNullOrBlank()
-                        val artwork = posterArtworkForCard(
-                            url,
-                            item.cardImageFallbackUrl(landscapeCustomPoster),
-                            widthPx,
-                            heightPx,
-                        )
-                        artwork.url to cardImageMemoryCacheKey(artwork.url, widthPx, heightPx, artwork.fallbackUrl)
+                        val fallbackUrl = item.cardImageFallbackUrl(landscapeCustomPoster)
+                        url to cardImageMemoryCacheKey(url, widthPx, heightPx, fallbackUrl)
                     }
                     is ModernPayload.ContinueWatching -> {
                         // Use the same model and cache key the card computes so the prefetch warms the entry the card actually reads.
@@ -1146,7 +1140,7 @@ private fun ModernCarouselCard(
     val useLandscapeAsExpanded = focusedPosterBackdropExpandEnabled && isBackdropExpanded &&
         !alwaysShowLandscapeClearlogo &&
         !item.metaPreview?.landscapePoster.isNullOrBlank()
-    val baseImageUrl = if (focusedPosterBackdropExpandEnabled && isBackdropExpanded) {
+    val imageUrl = if (focusedPosterBackdropExpandEnabled && isBackdropExpanded) {
         if (useLandscapeOverlayTreatment) {
             if (effectiveIgnoreLandscapePoster) {
                 effectiveBackdropUrl ?: item.heroPreview.backdrop ?: item.imageUrl ?: item.heroPreview.poster
@@ -1201,23 +1195,19 @@ private fun ModernCarouselCard(
     val isLandscapeCustomPoster = useLandscapeOverlayTreatment && !effectiveIgnoreLandscapePoster &&
         !item.metaPreview?.landscapePoster.isNullOrBlank()
     val fallbackUrl = item.cardImageFallbackUrl(isLandscapeCustomPoster)
-    val artwork = remember(baseImageUrl, fallbackUrl, requestWidthPx, requestHeightPx) {
-        baseImageUrl?.let { posterArtworkForCard(it, fallbackUrl, requestWidthPx, requestHeightPx) }
-    }
-    val imageUrl = artwork?.url
     val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(imageUrl)
     var customPosterLoadFailed by remember(imageUrl) { mutableStateOf(false) }
-    val imageModel = remember(context, artwork, requestWidthPx, requestHeightPx, revalidationKey, isCollectionFolder) {
-        artwork?.let {
+    val imageModel = remember(context, imageUrl, fallbackUrl, requestWidthPx, requestHeightPx, revalidationKey, isCollectionFolder) {
+        imageUrl?.let { url ->
             val builder = ImageRequest.Builder(context)
-                .data(it.url)
+                .data(url)
                 .crossfade(false)
-                .memoryCacheKey(cardImageMemoryCacheKey(it.url, requestWidthPx, requestHeightPx, it.fallbackUrl, revalidationKey))
+                .memoryCacheKey(cardImageMemoryCacheKey(url, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey))
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (isCollectionFolder) builder.collectionCover()
             if (revalidationKey > 0) {
                 builder.placeholderMemoryCacheKey(
-                    cardImageMemoryCacheKey(it.url, requestWidthPx, requestHeightPx, it.fallbackUrl, revalidationKey - 1)
+                    cardImageMemoryCacheKey(url, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey - 1)
                 )
             }
             builder.build()
