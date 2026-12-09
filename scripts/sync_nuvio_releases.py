@@ -19,10 +19,13 @@ from release_beta import BRANDED_APK, LEGACY_APK, parse_versions, updated_build_
 UPSTREAM = "NuvioMedia/NuvioTV"
 FORK = "ProjectNexusHQ/Pandoras-Box"
 ASSET = LEGACY_APK
+ARMV7_ASSET = "Nexus-Media-armeabi-v7a.apk"
 INTEL_ASSET = "Nexus-Media-x86-x86_64.apk"
+UNIVERSAL_DOWNLOADER_CODE = "4828806"
+ARMV7_DOWNLOADER_CODE = "6791899"
 DEVICE_ASSETS = (
     "Nexus-Media-arm64-v8a.apk",
-    "Nexus-Media-armeabi-v7a.apk",
+    ARMV7_ASSET,
     INTEL_ASSET,
 )
 BUILD_FILE = Path("app/build.gradle.kts")
@@ -266,15 +269,10 @@ def current_publications(repo):
 
 
 def expected_asset_digests(plan):
-    expected = {ASSET: plan["digest"]}
-    if plan.get("branded_installer"):
-        expected[BRANDED_APK] = plan["digest"]
     devices = plan.get("device_digests")
-    if devices is None:
-        return expected
     if not isinstance(devices, dict) or set(devices) != set(DEVICE_ASSETS):
         raise SyncError("Device APKs must match the complete release asset set.")
-    return {**expected, **devices}
+    return {ASSET: plan["digest"], BRANDED_APK: plan["digest"], **devices}
 
 
 def finish_release(repo, pending):
@@ -299,10 +297,19 @@ def finish_release(repo, pending):
         # Push the exact tested source and tag together. The pending plan supports retries after a network failure.
         git(repo, "push", "--atomic", "origin", f'{plan["commit"]}:{ref}', f'{plan["commit"]}:refs/tags/{tag}')
         notes = pending.with_suffix(".md")
-        installer = BRANDED_APK if plan.get("branded_installer") else ASSET
+        release_download = f"https://github.com/{FORK}/releases/download/{tag}"
+        downloads = (
+            f"[**Download the universal TV APK**]({release_download}/{BRANDED_APK})\n\n"
+            f"[**Download the smaller 32-bit ARM TV APK**]({release_download}/{ARMV7_ASSET})\n\n"
+        )
+        if channel == "stable":
+            downloads += (
+                "Enter a code in Downloader on your Android TV or Google TV.\n\n"
+                f"- **{UNIVERSAL_DOWNLOADER_CODE}** downloads the universal TV build.\n"
+                f"- **{ARMV7_DOWNLOADER_CODE}** downloads the smaller 32-bit ARM TV build.\n\n"
+            )
         notes.write_text(
-            f"[**Download Pandora’s Box APK**](https://github.com/{FORK}/releases/download/{tag}/{installer})\n\n"
-            f"[Install and update instructions](https://github.com/{FORK}#install)\n\n"
+            f"{downloads}[Install and update instructions](https://github.com/{FORK}#install)\n\n"
             "## Changes\n\n"
             f'Includes [Nuvio TV {plan["upstream"]}](https://github.com/{UPSTREAM}/releases/tag/{plan["upstream"]}).\n\n'
             "Pandora’s Box is a fork of Nuvio TV.\n\n"
@@ -411,7 +418,6 @@ def sync_channel(repo, state, channel, upstream, check):
     plan = {"channel": channel, "tag": f"v{version[0]}", "upstream": tag,
             "base": base, "commit": commit, "apk": str(apk), "digest": digest(apk),
             "stable": stable["tag_name"], "beta": beta and beta["tag_name"]}
-    plan["branded_installer"] = True
     plan["device_digests"] = {name: digest(output / name) for name in DEVICE_ASSETS}
     write_json(pending, plan)
     finish_release(repo, pending)

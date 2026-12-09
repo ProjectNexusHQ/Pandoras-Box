@@ -14,6 +14,7 @@ from sync_nuvio_releases import (
     SyncError,
     build_worktrees,
     digest,
+    expected_asset_digests,
     finish_release,
     latest_beta,
     prepare_build_checkout,
@@ -70,10 +71,18 @@ class UpstreamReleaseTests(unittest.TestCase):
 
     def test_beta_asset_cannot_be_verified_as_stable(self):
         uploaded = release("v0.1.3-beta.1", prerelease=True, draft=True)
-        uploaded["assets"] = [{"name": "Nexus-Media.apk", "digest": "sha256:expected"}]
+        devices = {name: f"sha256:{name}" for name in DEVICE_ASSETS}
+        plan = {"channel": "stable", "digest": "sha256:expected", "device_digests": devices}
+        digests = {ASSET: plan["digest"], BRANDED_APK: plan["digest"], **devices}
+        uploaded["assets"] = [{"name": name, "digest": sha} for name, sha in digests.items()]
         with self.assertRaises(SyncError):
-            verify_publication(uploaded, {"channel": "stable", "digest": "sha256:expected"}, draft=True)
-        verify_publication(uploaded, {"channel": "beta", "digest": "sha256:expected"}, draft=True)
+            verify_publication(uploaded, plan, draft=True)
+        verify_publication(uploaded, {**plan, "channel": "beta"}, draft=True)
+
+    def test_stable_plan_cannot_fall_back_to_the_universal_apk(self):
+        plan = {"channel": "stable", "digest": "sha256:universal", "branded_installer": True}
+        with self.assertRaisesRegex(SyncError, "Device APKs must match"):
+            expected_asset_digests(plan)
 
     def test_marks_stable_latest_only_on_publication(self):
         with TemporaryDirectory(dir=Path.cwd()) as temporary:
@@ -90,7 +99,6 @@ class UpstreamReleaseTests(unittest.TestCase):
             pending = repo / "pending-stable.json"
             pending.write_text(json.dumps({
                 "tag": draft["tag_name"], "channel": "stable", "apk": str(repo / ASSET),
-                "branded_installer": True,
                 "digest": digests[ASSET], "device_digests": {name: digests[name] for name in DEVICE_ASSETS},
                 "upstream": "1.2.0-beta.4", "base": "previous",
                 "commit": "tested", "stable": previous["tag_name"], "beta": None,
@@ -113,6 +121,9 @@ class UpstreamReleaseTests(unittest.TestCase):
             self.assertEqual(create[4:4 + len(names)], tuple(repo / name for name in names))
             notes = pending.with_suffix(".md").read_text(encoding="utf-8")
             self.assertIn(f"/releases/download/{draft['tag_name']}/{BRANDED_APK}", notes)
+            self.assertIn(f"/releases/download/{draft['tag_name']}/Nexus-Media-armeabi-v7a.apk", notes)
+            self.assertIn("**4828806** downloads the universal TV build.", notes)
+            self.assertIn("**6791899** downloads the smaller 32-bit ARM TV build.", notes)
             self.assertIn("--draft", create)
             self.assertIn("--latest=false", create)
             self.assertEqual(publish[1:3], ("release", "edit"))
@@ -123,14 +134,17 @@ class UpstreamReleaseTests(unittest.TestCase):
     def test_beta_draft_resumes_with_only_the_missing_device_apks(self):
         with TemporaryDirectory(dir=Path.cwd()) as temporary:
             repo = Path(temporary)
-            names = [ASSET, *DEVICE_ASSETS]
+            names = [ASSET, BRANDED_APK, *DEVICE_ASSETS]
             for name in names:
                 (repo / name).write_bytes(name.encode("ascii"))
+            (repo / BRANDED_APK).write_bytes((repo / ASSET).read_bytes())
             digests = {name: digest(repo / name) for name in names}
             previous = release("v0.1.3")
             prior_beta = release("v0.1.4-beta.1", prerelease=True)
             partial = release("v0.1.5-beta.1", prerelease=True, draft=True)
-            partial["assets"] = [{"name": ASSET, "digest": digests[ASSET]}]
+            partial["assets"] = [
+                {"name": name, "digest": digests[name]} for name in (ASSET, BRANDED_APK)
+            ]
             draft = dict(partial, assets=[
                 {"name": name, "digest": sha} for name, sha in digests.items()
             ])
@@ -166,10 +180,15 @@ class UpstreamReleaseTests(unittest.TestCase):
         devices = {name: f"sha256:{name}" for name in DEVICE_ASSETS}
         plan = {"channel": "beta", "device_digests": devices, "digest": "sha256:universal"}
         draft = release("v0.1.5-beta.1", prerelease=True, draft=True)
-        draft["assets"] = [{"name": ASSET, "digest": plan["digest"]}]
+        draft["assets"] = [
+            {"name": name, "digest": sha}
+            for name, sha in expected_asset_digests(plan).items()
+            if name != "Nexus-Media-armeabi-v7a.apk"
+        ]
+        verify_publication(draft, plan, draft=True, allow_partial=True)
         with self.assertRaises(SyncError):
             verify_publication(draft, plan, draft=True)
-        draft["assets"].append({"name": DEVICE_ASSETS[0], "digest": "sha256:unexpected"})
+        draft["assets"].append({"name": "Nexus-Media-armeabi-v7a.apk", "digest": "sha256:unexpected"})
         with self.assertRaises(SyncError):
             verify_publication(draft, plan, draft=True, allow_partial=True)
 
