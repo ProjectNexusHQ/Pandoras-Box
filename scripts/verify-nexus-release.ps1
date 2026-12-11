@@ -208,10 +208,11 @@ function Confirm-AppLaunch([string]$ApplicationId) {
     throw 'Pandora''s Box did not launch its UI on Android TV.'
 }
 
+# Start-Process joins ArgumentList, so quote the data path for Windows.
 $emulatorArgs = @(
     '-avd', $avd, '-port', '5584', '-no-window', '-no-snapshot', '-no-boot-anim',
     '-cores', '4', '-memory', '2048', '-gpu', 'host',
-    '-data', (Join-Path $Output 'disposable-upgrade-userdata.img')
+    '-data', ('"{0}"' -f (Join-Path $Output 'disposable-upgrade-userdata.img'))
 )
 $emulatorLog = Join-Path $Output 'emulator.log'
 $emulatorErrors = Join-Path $Output 'emulator-error.log'
