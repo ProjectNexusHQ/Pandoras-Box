@@ -10,7 +10,7 @@ A media player for Android TV and Google TV.
 2. Enter [**4828806**](https://aftv.news/4828806) for the universal TV build or [**6791899**](https://aftv.news/6791899) for the smaller 32-bit ARM TV build.
 3. Choose **Install**, then open Pandora’s Box.
 
-[**Universal TV APK**](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Pandoras-Box.apk) · [**32-bit ARM TV APK**](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Nexus-Media-armeabi-v7a.apk)
+[**Pandora’s Box universal TV APK**](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Pandoras-Box.apk) · [**Pandora’s Box 32-bit ARM TV APK**](https://github.com/ProjectNexusHQ/Pandoras-Box/releases/latest/download/Nexus-Media-armeabi-v7a.apk)
 
 ## Update
 

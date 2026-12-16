@@ -118,7 +118,13 @@ class UpstreamReleaseTests(unittest.TestCase):
 
             create, publish = (call.args for call in gh.call_args_list)
             self.assertEqual(create[1:3], ("release", "create"))
-            self.assertEqual(create[4:4 + len(names)], tuple(repo / name for name in names))
+            asset_arguments = create[4:4 + len(names)]
+            self.assertEqual(
+                [entry.split("#", 1)[0] for entry in asset_arguments],
+                [str(repo / name) for name in names],
+            )
+            for entry in asset_arguments:
+                self.assertIn("#Pandora's Box for Android TV (", entry)
             notes = pending.with_suffix(".md").read_text(encoding="utf-8")
             self.assertIn(f"/releases/download/{draft['tag_name']}/{BRANDED_APK}", notes)
             self.assertIn(f"/releases/download/{draft['tag_name']}/Nexus-Media-armeabi-v7a.apk", notes)
@@ -171,7 +177,13 @@ class UpstreamReleaseTests(unittest.TestCase):
 
             upload, publish = (call.args for call in gh.call_args_list)
             self.assertEqual(upload[1:3], ("release", "upload"))
-            self.assertEqual(upload[4:7], tuple(repo / name for name in DEVICE_ASSETS))
+            asset_arguments = upload[4:7]
+            self.assertEqual(
+                [entry.split("#", 1)[0] for entry in asset_arguments],
+                [str(repo / name) for name in DEVICE_ASSETS],
+            )
+            for entry in asset_arguments:
+                self.assertIn("#Pandora's Box for Android TV (", entry)
             self.assertEqual(publish[1:3], ("release", "edit"))
             self.assertIn("--latest=false", publish)
             self.assertFalse(pending.exists())

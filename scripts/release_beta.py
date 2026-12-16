@@ -62,6 +62,17 @@ WORD_REPLACEMENTS = (
     (re.compile(r"\bnuvio\b", re.IGNORECASE), "Nuvio"),
 )
 
+def labelled_apk(path: Path) -> str:
+    descriptions = {
+        BRANDED_APK: "universal APK",
+        LEGACY_APK: "universal compatibility APK",
+        "Nexus-Media-arm64-v8a.apk": "64-bit ARM APK",
+        "Nexus-Media-armeabi-v7a.apk": "32-bit ARM APK",
+        "Nexus-Media-x86-x86_64.apk": "Intel APK",
+    }
+    return f"{path}#Pandora's Box for Android TV ({descriptions[path.name]})"
+
+
 def run(
     *args: str,
     check: bool = True,
@@ -408,7 +419,7 @@ def create_github_release(
         "release",
         "create",
         release_tag,
-        *[str(asset) for asset in assets],
+        *(labelled_apk(asset) for asset in assets),
         "--title",
         release_title,
         "--notes-file",

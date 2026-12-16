@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from shutil import copyfile
 
-from release_beta import BRANDED_APK, LEGACY_APK, parse_versions, updated_build_file
+from release_beta import BRANDED_APK, LEGACY_APK, labelled_apk, parse_versions, updated_build_file
 
 UPSTREAM = "NuvioMedia/NuvioTV"
 FORK = "ProjectNexusHQ/Pandoras-Box"
@@ -235,7 +235,7 @@ def download_baseline(repo, state, release, *, asset_name=ASSET):
         raise SyncError(f"Unexpected baseline APK name: {asset_name!r}.")
     assets = [asset for asset in release["assets"] if asset["name"] == asset_name]
     if len(assets) != 1 or not assets[0]["digest"]:
-        raise SyncError(f"Could not identify the signed Nexus APK {asset_name} for {tag}.")
+        raise SyncError(f"Could not identify the signed Pandora’s Box APK {asset_name} for {tag}.")
     folder = state / "baselines" / tag
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / asset_name
@@ -245,7 +245,7 @@ def download_baseline(repo, state, release, *, asset_name=ASSET):
     if digest(path) != assets[0]["digest"]:
         # A failed download can be retried on the next run.
         path.unlink()
-        raise SyncError(f"The downloaded Nexus APK for {tag} failed its checksum.")
+        raise SyncError(f"The downloaded Pandora’s Box APK for {tag} failed its checksum.")
     return path
 
 
@@ -264,7 +264,7 @@ def current_publications(repo):
     stable = api(repo, f"repos/{FORK}/releases/latest")
     releases = api(repo, f"repos/{FORK}/releases?per_page=100")
     if stable["draft"] or stable["prerelease"] or not version_key(stable["tag_name"]):
-        raise SyncError("The Nexus Stable feed did not identify a published Stable version.")
+        raise SyncError("The Pandora’s Box Stable feed did not identify a published Stable version.")
     return stable, latest_beta(releases), releases
 
 
@@ -293,14 +293,14 @@ def finish_release(repo, pending):
         ref = f"refs/heads/codex/{channel}"
         head = remote_heads(repo)[channel]
         if head not in (plan["base"], plan["commit"]):
-            raise SyncError(f"Nexus {channel} changed during verification. Review the pending candidate.")
+            raise SyncError(f"Pandora’s Box {channel} changed during verification. Review the pending candidate.")
         # Push the exact tested source and tag together. The pending plan supports retries after a network failure.
         git(repo, "push", "--atomic", "origin", f'{plan["commit"]}:{ref}', f'{plan["commit"]}:refs/tags/{tag}')
         notes = pending.with_suffix(".md")
         release_download = f"https://github.com/{FORK}/releases/download/{tag}"
         downloads = (
-            f"[**Download the universal TV APK**]({release_download}/{BRANDED_APK})\n\n"
-            f"[**Download the smaller 32-bit ARM TV APK**]({release_download}/{ARMV7_ASSET})\n\n"
+            f"[**Download the universal Pandora’s Box TV APK**]({release_download}/{BRANDED_APK})\n\n"
+            f"[**Download the 32-bit ARM Pandora’s Box TV APK**]({release_download}/{ARMV7_ASSET})\n\n"
         )
         if channel == "stable":
             downloads += (
@@ -319,14 +319,14 @@ def finish_release(repo, pending):
         prerelease_flags = ["--prerelease"] if channel == "beta" else []
         latest_flag = "--latest=false" if channel == "beta" else "--latest"
         if release is None:
-            run(GH, "release", "create", tag, *apks.values(), "--repo", FORK,
+            run(GH, "release", "create", tag, *(labelled_apk(apk) for apk in apks.values()), "--repo", FORK,
                 "--draft", "--verify-tag", "--title", f"Pandora’s Box {tag.removeprefix('v')}",
                 "--notes-file", notes, "--latest=false", *prerelease_flags, cwd=repo)
         else:
             uploaded = verify_publication(release, plan, draft=True, allow_partial=True)
             missing = [apk for name, apk in apks.items() if name not in uploaded]
             if missing:
-                run(GH, "release", "upload", tag, *missing, "--repo", FORK, cwd=repo)
+                run(GH, "release", "upload", tag, *(labelled_apk(apk) for apk in missing), "--repo", FORK, cwd=repo)
 
         _, _, releases = current_publications(repo)
         release = next((entry for entry in releases if entry["tag_name"] == tag), None)
@@ -371,7 +371,7 @@ def sync_channel(repo, state, channel, upstream, check):
     }
     current = stable if channel == "stable" else beta
     if current and ancestor(repo, source, published[current["tag_name"]]):
-        return f"Nuvio {tag} is already in Nexus {current['tag_name']}."
+        return f"Nuvio {tag} is already in Pandora’s Box {current['tag_name']}."
 
     base = heads[channel]
     if check:
@@ -381,7 +381,7 @@ def sync_channel(repo, state, channel, upstream, check):
         if merge.returncode:
             conflicts = ", ".join(line for line in merge.stdout.splitlines()[1:] if "/" in line and " " not in line)
             return f"Nuvio {tag} needs merge preparation ({conflicts})."
-        return f"Nuvio {tag} can be built for Nexus {channel}."
+        return f"Nuvio {tag} can be built for Pandora’s Box {channel}."
 
     version = next_version(repo, heads, published.values(), channel)
     checkouts = build_worktrees(state)
