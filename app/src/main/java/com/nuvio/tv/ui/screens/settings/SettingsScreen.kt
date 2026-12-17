@@ -182,6 +182,8 @@ internal fun SettingsScreen(
     showBuiltInHeader: Boolean = true,
     onNavigateToAddons: () -> Unit = {},
     onNavigateToPlugins: () -> Unit = {},
+    onNavigateToCatalogOrder: () -> Unit = {},
+    onNavigateToCollections: () -> Unit = {},
     onNavigateToAuthQrSignIn: () -> Unit = {},
     onNavigateToManageProfiles: () -> Unit = {},
     onNavigateToSupportersContributors: () -> Unit = {},
@@ -192,6 +194,7 @@ internal fun SettingsScreen(
     partyViewModel: PartyViewModel = hiltViewModel()
 ) {
     val isPrimaryProfileActive by profileViewModel.isPrimaryProfileActive.collectAsStateWithLifecycle()
+    val isAddonManagementReadOnly by profileViewModel.isAddonManagementReadOnly.collectAsStateWithLifecycle()
     val isWatchPartyAvailable by partyViewModel.party.available.collectAsStateWithLifecycle()
     val experienceModeState by remember(experienceModeViewModel) {
         experienceModeViewModel.mode.map<ExperienceMode?, ExperienceModeLoadState> {
@@ -658,6 +661,7 @@ internal fun SettingsScreen(
                                 selectedCategory = animatedCategory,
                                 liveTv = liveTv,
                                 isEssentialMode = isEssentialMode,
+                                isAddonManagementReadOnly = isAddonManagementReadOnly,
                                 allowDetailAutofocus = allowDetailAutofocus,
                                 contentFocusRequesters = contentFocusRequesters,
                                 experienceModeViewModel = experienceModeViewModel,
@@ -678,6 +682,8 @@ internal fun SettingsScreen(
                                 onNavigateToManageProfiles = onNavigateToManageProfiles,
                                 onNavigateToAddons = onNavigateToAddons,
                                 onNavigateToPlugins = onNavigateToPlugins,
+                                onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                                onNavigateToCollections = onNavigateToCollections,
                                 onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                                 onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                                 onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
@@ -820,6 +826,7 @@ internal fun SettingsScreen(
                         selectedCategory = selectedCategory,
                         liveTv = liveTv,
                         isEssentialMode = isEssentialMode,
+                        isAddonManagementReadOnly = isAddonManagementReadOnly,
                         allowDetailAutofocus = allowDetailAutofocus,
                         contentFocusRequesters = contentFocusRequesters,
                         experienceModeViewModel = experienceModeViewModel,
@@ -840,6 +847,8 @@ internal fun SettingsScreen(
                         onNavigateToManageProfiles = onNavigateToManageProfiles,
                         onNavigateToAddons = onNavigateToAddons,
                         onNavigateToPlugins = onNavigateToPlugins,
+                        onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                        onNavigateToCollections = onNavigateToCollections,
                         onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                         onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                         onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
@@ -857,6 +866,7 @@ private fun SettingsDetailPane(
     liveTv: LiveTvViewModel,
     selectedCategory: SettingsCategory,
     isEssentialMode: Boolean,
+    isAddonManagementReadOnly: Boolean,
     allowDetailAutofocus: Boolean,
     contentFocusRequesters: Map<SettingsCategory, FocusRequester>,
     experienceModeViewModel: ExperienceModeSettingsViewModel,
@@ -872,6 +882,8 @@ private fun SettingsDetailPane(
     onNavigateToManageProfiles: () -> Unit,
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
+    onNavigateToCatalogOrder: () -> Unit,
+    onNavigateToCollections: () -> Unit,
     onNavigateToAuthQrSignIn: () -> Unit,
     onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit,
@@ -986,7 +998,11 @@ private fun SettingsDetailPane(
         SettingsCategory.CONTENT_DISCOVERY -> ContentDiscoverySettingsContent(
             onNavigateToAddons = onNavigateToAddons,
             onNavigateToPlugins = onNavigateToPlugins,
+            onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+            onNavigateToCollections = onNavigateToCollections,
             showPlugins = AppFeaturePolicy.pluginsEnabled && !isEssentialMode,
+            showCatalogOrder = !isAddonManagementReadOnly && !isEssentialMode,
+            showCollections = !isEssentialMode,
             initialFocusRequester = if (allowDetailAutofocus) {
                 contentFocusRequesters[SettingsCategory.CONTENT_DISCOVERY]
             } else {

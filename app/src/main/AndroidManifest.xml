@@ -151,7 +151,7 @@
             android:icon="@mipmap/pandora_launcher_icon_arctic_blue"
             android:label="@string/nexus_media_app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication.Launcher">
+            android:theme="@style/Theme.MyApplication.Launcher.ArcticBlue">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -168,7 +168,7 @@
             android:icon="@mipmap/pandora_launcher_icon_emerald"
             android:label="@string/nexus_media_app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication.Launcher">
+            android:theme="@style/Theme.MyApplication.Launcher.Emerald">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -185,7 +185,7 @@
             android:icon="@mipmap/pandora_launcher_icon_rose_gold"
             android:label="@string/nexus_media_app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication.Launcher">
+            android:theme="@style/Theme.MyApplication.Launcher.RoseGold">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -202,7 +202,7 @@
             android:icon="@mipmap/pandora_launcher_icon_copper"
             android:label="@string/nexus_media_app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication.Launcher">
+            android:theme="@style/Theme.MyApplication.Launcher.Copper">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -219,7 +219,7 @@
             android:icon="@mipmap/pandora_launcher_icon_graphite"
             android:label="@string/nexus_media_app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication.Launcher">
+            android:theme="@style/Theme.MyApplication.Launcher.Graphite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
